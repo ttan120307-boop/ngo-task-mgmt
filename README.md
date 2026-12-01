@@ -1,4 +1,4 @@
-# NGO Project and Task Management (IT079IU, Topic 6, group 13)
+# NGO Project and Task Management (IT079IU, Topic 6, group 5)
 
 Java Swing + JDBC + MySQL 8.0.16+. Database `ngo_task_mgmt`: 13 tables, constraints and triggers in SQL (not in Java).
 
