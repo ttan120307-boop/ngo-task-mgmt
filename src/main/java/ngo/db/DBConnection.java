@@ -1,126 +1,62 @@
 package ngo.db;
 
-import javax.swing.JOptionPane;
-import java.io.BufferedReader;
-import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import java.io.InputStream;
 import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.Properties;
 
-public final class DatabaseInitializer {
+/** Reads configuration from an external file (config/db.properties) and provides connections. */
+public final class DBConnection {
+    private static final String CONFIG_PATH = System.getProperty("db.config", "config/db.properties");
+    private static final Properties PROPS = load();
 
-    private DatabaseInitializer() { }
+    private DBConnection() { }
 
-    public static void ensureInitialized() {
-        // Bước 1: Kết nối vào MySQL Server (không kèm tên DB) để tự tạo schema ngo_task_mgmt nếu chưa có
-        try (Connection serverConn = DBConnection.getServerConnection();
-             Statement st = serverConn.createStatement()) {
-            st.executeUpdate("CREATE DATABASE IF NOT EXISTS ngo_task_mgmt CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
-        } catch (Exception e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(
-                null,
-                "Không thể kết nối MySQL Server!\nVui lòng kiểm tra MySQL đang chạy và mật khẩu trong config/db.properties.\nChi tiết: " + e.getMessage(),
-                "Lỗi kết nối Database",
-                JOptionPane.ERROR_MESSAGE
-            );
-            return;
+    private static Properties load() {
+        Properties p = new Properties();
+        try (InputStream in = new FileInputStream(CONFIG_PATH)) {
+            p.load(in);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read database configuration file: " + CONFIG_PATH, e);
         }
-
-        // Bước 2: Kết nối vào database ngo_task_mgmt và kiểm tra dữ liệu
-        try (Connection c = DBConnection.getConnection();
-             Statement st = c.createStatement()) {
-
-            boolean hasTasks = false;
-            boolean hasAccounts = false;
-
-            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM TASK")) {
-                if (rs.next() && rs.getInt(1) > 0) hasTasks = true;
-            } catch (Exception ignored) { }
-
-            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM ACCOUNT")) {
-                if (rs.next() && rs.getInt(1) > 0) hasAccounts = true;
-            } catch (Exception ignored) { }
-
-            // Nếu đã có đủ bảng và dữ liệu thì bỏ qua
-            if (hasTasks && hasAccounts) {
-                return;
-            }
-
-            // Bước 3: Nạp toàn bộ schema và dữ liệu mẫu từ file tổng hợp
-            File fullScript = new File("sql/ngo_full_schema_and_data.sql");
-            if (!fullScript.exists()) {
-                JOptionPane.showMessageDialog(
-                    null,
-                    "Không tìm thấy file sql/ngo_full_schema_and_data.sql!",
-                    "Thiếu file SQL",
-                    JOptionPane.ERROR_MESSAGE
-                );
-                return;
-            }
-
-            executeSqlScript(st, fullScript);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-            JOptionPane.showMessageDialog(
-                null,
-                "Lỗi khi tự động khởi tạo dữ liệu:\n" + e.getMessage(),
-                "Lỗi khởi tạo Database",
-                JOptionPane.ERROR_MESSAGE
-            );
-        }
+        return p;
     }
 
-    /**
-     * Đọc và thực thi file SQL hỗ trợ đầy đủ cả DELIMITER $$ (Trigger/Procedure) và comment.
-     */
-    private static void executeSqlScript(Statement st, File sqlFile) throws Exception {
-        String delimiter = ";";
-        StringBuilder command = new StringBuilder();
+    public static String getUrl() {
+        return PROPS.getProperty("db.url");
+    }
 
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(new FileInputStream(sqlFile), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String trimmed = line.trim();
+    public static String getUser() {
+        return PROPS.getProperty("db.user");
+    }
 
-                // Bỏ qua dòng trống hoặc comment SQL
-                if (trimmed.isEmpty() || trimmed.startsWith("--") || trimmed.startsWith("#")) {
-                    continue;
-                }
+    public static String getPassword() {
+        return PROPS.getProperty("db.password");
+    }
 
-                // Bắt lệnh đổi DELIMITER (ví dụ: DELIMITER $$ hoặc DELIMITER ;)
-                if (trimmed.toUpperCase().startsWith("DELIMITER ")) {
-                    delimiter = trimmed.substring("DELIMITER ".length()).trim();
-                    continue;
-                }
+    /** Connects directly to MySQL server without selecting a database (used to CREATE DATABASE). */
+    public static Connection getServerConnection() throws SQLException {
+        String fullUrl = getUrl();
+        int slashIdx = fullUrl.indexOf('/', "jdbc:mysql://".length());
+        int queryIdx = fullUrl.indexOf('?');
 
-                // Bỏ qua lệnh SOURCE nếu chạy file 00_run_all
-                if (trimmed.toUpperCase().startsWith("SOURCE ")) {
-                    continue;
-                }
-
-                command.append(line).append("\n");
-
-                if (trimmed.endsWith(delimiter)) {
-                    String fullCmd = command.toString().trim();
-                    String sql = fullCmd.substring(0, fullCmd.length() - delimiter.length()).trim();
-                    if (!sql.isEmpty()) {
-                        st.execute(sql);
-                    }
-                    command.setLength(0);
-                }
+        String baseUrl;
+        String params = "";
+        if (slashIdx != -1) {
+            baseUrl = fullUrl.substring(0, slashIdx + 1);
+            if (queryIdx != -1 && queryIdx > slashIdx) {
+                params = fullUrl.substring(queryIdx);
             }
-
-            // Thực thi câu lệnh cuối cùng nếu file không kết thúc bằng delimiter
-            String remaining = command.toString().trim();
-            if (!remaining.isEmpty()) {
-                st.execute(remaining);
-            }
+        } else {
+            baseUrl = fullUrl;
         }
+        return DriverManager.getConnection(baseUrl + params, getUser(), getPassword());
+    }
+
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(getUrl(), getUser(), getPassword());
     }
 }
