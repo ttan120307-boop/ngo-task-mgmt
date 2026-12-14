@@ -1,20 +1,36 @@
 package ngo.db;
 
+import javax.swing.JOptionPane;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
-import java.util.HexFormat;
-import java.util.List;
 
 public final class DatabaseInitializer {
 
-    private DatabaseInitializer() {}
+    private DatabaseInitializer() { }
 
     public static void ensureInitialized() {
+        // Bước 1: Kết nối vào MySQL Server (không kèm tên DB) để tự tạo schema ngo_task_mgmt nếu chưa có
+        try (Connection serverConn = DBConnection.getServerConnection();
+             Statement st = serverConn.createStatement()) {
+            st.executeUpdate("CREATE DATABASE IF NOT EXISTS ngo_task_mgmt CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(
+                null,
+                "Không thể kết nối MySQL Server!\nVui lòng kiểm tra MySQL đang chạy và mật khẩu trong config/db.properties.\nChi tiết: " + e.getMessage(),
+                "Lỗi kết nối Database",
+                JOptionPane.ERROR_MESSAGE
+            );
+            return;
+        }
+
+        // Bước 2: Kết nối vào database ngo_task_mgmt và kiểm tra dữ liệu
         try (Connection c = DBConnection.getConnection();
              Statement st = c.createStatement()) {
 
@@ -23,79 +39,88 @@ public final class DatabaseInitializer {
 
             try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM TASK")) {
                 if (rs.next() && rs.getInt(1) > 0) hasTasks = true;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { }
 
             try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM ACCOUNT")) {
                 if (rs.next() && rs.getInt(1) > 0) hasAccounts = true;
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) { }
 
+            // Nếu đã có đủ bảng và dữ liệu thì bỏ qua
             if (hasTasks && hasAccounts) {
                 return;
             }
 
-            // 1. Load core schema & seed data scripts (01, 03, 05, 07) if TASK data is missing
-            if (!hasTasks) {
-                List<String> sqlFiles = List.of(
-                    "sql/01_foundation_schema_and_data.sql",
-                    "sql/03_project_task_schema_and_data.sql",
-                    "sql/05_interactions_schema_and_data.sql",
-                    "sql/07_label_schema_and_data.sql"
+            // Bước 3: Nạp toàn bộ schema và dữ liệu mẫu từ file tổng hợp
+            File fullScript = new File("sql/ngo_full_schema_and_data.sql");
+            if (!fullScript.exists()) {
+                JOptionPane.showMessageDialog(
+                    null,
+                    "Không tìm thấy file sql/ngo_full_schema_and_data.sql!",
+                    "Thiếu file SQL",
+                    JOptionPane.ERROR_MESSAGE
                 );
-                for (String file : sqlFiles) {
-                    runSqlFile(st, Path.of(file));
-                }
+                return;
             }
 
-            // 2. Create ACCOUNT table and seed 16 demo accounts if ACCOUNT table is empty
-            if (!hasAccounts) {
-                List<String> lines09 = Files.readAllLines(Path.of("sql/09_account_schema_and_data.sql"), StandardCharsets.UTF_8);
-                String ddl09 = String.join("\n", lines09.subList(0, Math.min(47, lines09.size())));
-                executeSqlBlock(st, ddl09);
+            executeSqlScript(st, fullScript);
 
-                try (ResultSet rs = st.executeQuery("SELECT volunteer_id, email FROM VOLUNTEER ORDER BY volunteer_id");
-                     Statement insertSt = c.createStatement()) {
-                    while (rs.next()) {
-                        int vid = rs.getInt("volunteer_id");
-                        String email = rs.getString("email");
-                        String username = email.split("@")[0];
-                        String salt = hashHex("MD5", "ngo-demo-salt-" + vid);
-                        String passHash = hashHex("SHA-256", salt + "Ngo@2026");
-                        int isActive = (vid == 16) ? 0 : 1;
-
-                        String insertSql = String.format(
-                            "INSERT IGNORE INTO ACCOUNT (volunteer_id, username, salt, password_hash, is_active) " +
-                            "VALUES (%d, '%s', '%s', '%s', %d)",
-                            vid, username, salt, passHash, isActive
-                        );
-                        insertSt.executeUpdate(insertSql);
-                    }
-                }
-            }
         } catch (Exception e) {
             e.printStackTrace();
+            JOptionPane.showMessageDialog(
+                null,
+                "Lỗi khi tự động khởi tạo dữ liệu:\n" + e.getMessage(),
+                "Lỗi khởi tạo Database",
+                JOptionPane.ERROR_MESSAGE
+            );
         }
     }
 
-    private static void runSqlFile(Statement st, Path path) throws Exception {
-        if (!Files.exists(path)) return;
-        String content = Files.readString(path, StandardCharsets.UTF_8);
-        executeSqlBlock(st, content);
-    }
+    /**
+     * Đọc và thực thi file SQL hỗ trợ đầy đủ cả DELIMITER $$ (Trigger/Procedure) và comment.
+     */
+    private static void executeSqlScript(Statement st, File sqlFile) throws Exception {
+        String delimiter = ";";
+        StringBuilder command = new StringBuilder();
 
-    private static void executeSqlBlock(Statement st, String sqlContent) throws Exception {
-        // Strip single-line SQL comments (--) and split statements by semicolon
-        String cleaned = sqlContent.replaceAll("(?m)^\\s*--.*$", "");
-        for (String stmt : cleaned.split(";")) {
-            String trimmed = stmt.trim();
-            if (!trimmed.isEmpty() && !trimmed.toUpperCase().startsWith("SELECT ")) {
-                st.execute(trimmed);
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(new FileInputStream(sqlFile), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String trimmed = line.trim();
+
+                // Bỏ qua dòng trống hoặc comment SQL
+                if (trimmed.isEmpty() || trimmed.startsWith("--") || trimmed.startsWith("#")) {
+                    continue;
+                }
+
+                // Bắt lệnh đổi DELIMITER (ví dụ: DELIMITER $$ hoặc DELIMITER ;)
+                if (trimmed.toUpperCase().startsWith("DELIMITER ")) {
+                    delimiter = trimmed.substring("DELIMITER ".length()).trim();
+                    continue;
+                }
+
+                // Bỏ qua lệnh SOURCE nếu chạy file 00_run_all
+                if (trimmed.toUpperCase().startsWith("SOURCE ")) {
+                    continue;
+                }
+
+                command.append(line).append("\n");
+
+                if (trimmed.endsWith(delimiter)) {
+                    String fullCmd = command.toString().trim();
+                    String sql = fullCmd.substring(0, fullCmd.length() - delimiter.length()).trim();
+                    if (!sql.isEmpty()) {
+                        st.execute(sql);
+                    }
+                    command.setLength(0);
+                }
+            }
+
+            // Thực thi câu lệnh cuối cùng nếu file không kết thúc bằng delimiter
+            String remaining = command.toString().trim();
+            if (!remaining.isEmpty()) {
+                st.execute(remaining);
             }
         }
-    }
-
-    private static String hashHex(String algorithm, String input) throws Exception {
-        MessageDigest md = MessageDigest.getInstance(algorithm);
-        byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
-        return HexFormat.of().formatHex(digest);
     }
 }
