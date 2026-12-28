@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- =====================================================================
 -- ngo_full_schema_and_data.sql  --  ONE script: drops and creates the database ngo_task_mgmt,
 -- all 14 tables, constraints, triggers, procedure, view and the sample data.
@@ -1176,8 +1177,8 @@ CREATE TABLE ACCOUNT (
 INSERT INTO ACCOUNT (volunteer_id, username, salt, password_hash, is_active)
 SELECT v.volunteer_id,
        SUBSTRING_INDEX(v.email, '@', 1),
-       MD5(CONCAT('ngo-demo-salt-', v.volunteer_id)),
-       SHA2(CONCAT(MD5(CONCAT('ngo-demo-salt-', v.volunteer_id)), 'Ngo@2026'), 256),
+       LEFT(SHA2(CONCAT('ngo-demo-salt-', v.volunteer_id), 256), 32),
+       SHA2(CONCAT(LEFT(SHA2(CONCAT('ngo-demo-salt-', v.volunteer_id), 256), 32), 'Ngo@2026'), 256),
        1
 FROM VOLUNTEER v
 ORDER BY v.volunteer_id;

@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- =====================================================================
 -- IT079IU - Topic 6 / Member 3: Interactions & Weak Entities
 -- RUN ORDER: 01_foundation_schema_and_data.sql

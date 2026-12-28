@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- =====================================================================
 -- IT079IU - Topic 6: Volunteer/NGO Project and Task Management
 -- Module 1: Foundation (VOLUNTEER, VOLUNTEER_PHONE, TEAM, TEAM_ROLE, MEMBERSHIP)
