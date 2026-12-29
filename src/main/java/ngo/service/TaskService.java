@@ -47,7 +47,7 @@ public class TaskService {
 
     /**
      * (2) TASK_COMMENT (weak entity) + ATTACHMENT (nested weak entity).
-     * comment_no is a LOCAL sequence number per task -> computed as MAX+1 after locking the parent TASK row
+     * comment_id is a LOCAL sequence number per task -> computed as MAX+1 after locking the parent TASK row
      * so concurrent comments do not cause duplicate key conflicts.
      */
     public int addComment(int taskId, int authorId, String content, List<AttachmentInfo> files) {
@@ -64,7 +64,7 @@ public class TaskService {
             }
 
             int commentId;
-            try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(comment_no), 0) + 1 FROM TASK_COMMENT WHERE task_id = ?")) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT COALESCE(MAX(comment_id), 0) + 1 FROM TASK_COMMENT WHERE task_id = ?")) {
                 ps.setInt(1, taskId);
                 try (ResultSet rs = ps.executeQuery()) {
                     rs.next();
@@ -72,7 +72,7 @@ public class TaskService {
                 }
             }
 
-            try (PreparedStatement ps = c.prepareStatement("INSERT INTO TASK_COMMENT (task_id, comment_no, volunteer_id, content) VALUES (?,?,?,?)")) {
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO TASK_COMMENT (task_id, comment_id, volunteer_id, content) VALUES (?,?,?,?)")) {
                 ps.setInt(1, taskId);
                 ps.setInt(2, commentId);
                 ps.setInt(3, authorId);
@@ -82,9 +82,9 @@ public class TaskService {
 
             if (files != null && !files.isEmpty()) {
                 try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO ATTACHMENT (task_id, comment_no, attachment_no, file_name, file_path, file_type) " +
+                        "INSERT INTO ATTACHMENT (task_id, comment_id, attachment_id, file_name, file_path, file_type) " +
                         "VALUES (?,?,?,?,?,?)")) {
-                    int attId = 1;                       // new comment -> attachment_no starts from 1
+                    int attId = 1;                       // new comment -> attachment_id starts from 1
                     for (AttachmentInfo f : files) {
                         ps.setInt(1, taskId);
                         ps.setInt(2, commentId);

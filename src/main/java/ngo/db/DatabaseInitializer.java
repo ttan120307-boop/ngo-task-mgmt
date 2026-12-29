@@ -34,11 +34,20 @@ public final class DatabaseInitializer {
         try (Connection c = DBConnection.getConnection();
              Statement st = c.createStatement()) {
 
-            // The full script starts with DROP DATABASE, so it may only run on an EMPTY database.
-            // A database that already has tables is never touched, so user data cannot be wiped.
-            try (ResultSet rs = st.executeQuery(
-                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()")) {
-                if (rs.next() && rs.getInt(1) > 0) return;
+            boolean hasTasks = false;
+            boolean hasAccounts = false;
+
+            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM TASK")) {
+                if (rs.next() && rs.getInt(1) > 0) hasTasks = true;
+            } catch (Exception ignored) { }
+
+            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM ACCOUNT")) {
+                if (rs.next() && rs.getInt(1) > 0) hasAccounts = true;
+            } catch (Exception ignored) { }
+
+            // Nếu đã có đủ bảng và dữ liệu thì bỏ qua
+            if (hasTasks && hasAccounts) {
+                return;
             }
 
             // Bước 3: Nạp toàn bộ schema và dữ liệu mẫu từ file tổng hợp

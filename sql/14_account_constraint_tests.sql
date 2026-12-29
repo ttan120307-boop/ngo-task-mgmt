@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- Constraint tests for the ACCOUNT module (09). Run ngo_full_schema_and_data.sql first.
 -- Part A must FAIL (run with "continue on error"); part B must SUCCEED (rolled back).
@@ -43,7 +42,7 @@ SELECT COUNT(*) AS accounts_with_demo_password FROM ACCOUNT
 -- B2 Deleting a volunteer without projects, comments or memberships removes the account (ON DELETE CASCADE).
 INSERT INTO VOLUNTEER (volunteer_id, full_name, email) VALUES (901, 'Temp Two', 'temp.two@ngo-demo.org');
 INSERT INTO ACCOUNT (volunteer_id, username, salt, password_hash)
-VALUES (901, 'temp.two', LEFT(SHA2('x', 256), 32), SHA2(CONCAT(LEFT(SHA2('x', 256), 32), 'pw'), 256));
+VALUES (901, 'temp.two', MD5('x'), SHA2(CONCAT(MD5('x'), 'pw'), 256));
 DELETE FROM VOLUNTEER WHERE volunteer_id = 901;
 SELECT COUNT(*) AS accounts_left_for_deleted_volunteer FROM ACCOUNT WHERE volunteer_id = 901;   -- Expected: 0
 

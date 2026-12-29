@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- Constraint tests for the Foundation module.
 -- HOW TO RUN: run ngo_full_schema_and_data.sql (or 01_foundation_schema_and_data.sql) first. Part A must be run

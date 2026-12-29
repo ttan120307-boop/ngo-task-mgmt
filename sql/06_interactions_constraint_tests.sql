@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- Constraint tests for the interaction module. Run ngo_full_schema_and_data.sql first.
 -- All dates are relative to CURRENT_DATE, like the sample data.

@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- Constraint tests for the Project & Task module.
 -- HOW TO RUN: run ngo_full_schema_and_data.sql (or 01, 03, 05, 07) first. Part A must be
