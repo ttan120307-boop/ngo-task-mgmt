@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- IT079IU - Topic 6: Volunteer/NGO Project and Task Management
 -- Module 2: Project & Task (PROJECT, TASK, TASK_DEPENDENCY)

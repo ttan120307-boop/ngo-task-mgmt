@@ -577,18 +577,15 @@ public class EditTaskForm extends JFrame {
     }
 
     private void stylePrimaryButton(JButton button) {
-        button.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         button.setFont(new Font("Segoe UI", Font.BOLD, 12));
         button.setForeground(Color.WHITE);
         button.setBackground(PRIMARY);
         button.setOpaque(true);
         button.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
         button.setFocusPainted(false);
-        UiStyle.keepTextReadable(button);
     }
 
     private void styleSecondaryButton(JButton button) {
-        button.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         button.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         button.setForeground(TEXT);
         button.setBackground(Color.WHITE);
@@ -596,11 +593,9 @@ public class EditTaskForm extends JFrame {
         button.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(LINE), BorderFactory.createEmptyBorder(8, 13, 8, 13)));
         button.setFocusPainted(false);
-        UiStyle.keepTextReadable(button);
     }
 
     private void styleDangerButton(JButton button) {
-        button.setUI(new javax.swing.plaf.basic.BasicButtonUI());
         button.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         button.setForeground(DANGER);
         button.setBackground(Color.WHITE);
@@ -608,7 +603,6 @@ public class EditTaskForm extends JFrame {
         button.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(new Color(0xE7CACA)), BorderFactory.createEmptyBorder(8, 13, 8, 13)));
         button.setFocusPainted(false);
-        UiStyle.keepTextReadable(button);
     }
 
     private void setActionBusy(boolean busy) {

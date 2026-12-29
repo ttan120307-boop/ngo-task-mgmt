@@ -127,26 +127,6 @@ public final class UiStyle {
         b.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(secondary ? LINE : ACCENT),
                 BorderFactory.createEmptyBorder(6, 14, 6, 14)));
-        keepTextReadable(b);
-    }
-
-    /** A disabled button turns light grey, so that its caption stays readable on every platform. */
-    public static void keepTextReadable(AbstractButton b) {
-        if (Boolean.TRUE.equals(b.getClientProperty("ngo.readable"))) return;
-        b.putClientProperty("ngo.readable", Boolean.TRUE);
-        Color[] normal = new Color[2];
-        Runnable update = () -> {
-            if (!b.isEnabled()) {
-                normal[0] = b.getBackground();
-                normal[1] = b.getForeground();
-                b.setBackground(LINE);
-            } else if (normal[0] != null) {
-                b.setBackground(normal[0]);
-                b.setForeground(normal[1]);
-            }
-        };
-        b.addPropertyChangeListener("enabled", e -> update.run());
-        if (!b.isEnabled()) update.run();
     }
 
     public static void styleTable(JTable table) {

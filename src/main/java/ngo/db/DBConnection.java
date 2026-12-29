@@ -10,7 +10,6 @@ import java.util.Properties;
 
 /** Reads configuration from an external file (config/db.properties) and provides connections. */
 public final class DBConnection {
-    // Allows overriding the path at runtime: java -Ddb.config=D:/cfg/db.properties ...
     private static final String CONFIG_PATH = System.getProperty("db.config", "config/db.properties");
     private static final Properties PROPS = load();
 

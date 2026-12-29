@@ -1,4 +1,3 @@
-SET NAMES utf8mb4;
 -- =====================================================================
 -- 10_dml_examples.sql  --  INSERT / UPDATE / DELETE for every table, and two transactions
 -- (one COMMIT, one ROLLBACK).
